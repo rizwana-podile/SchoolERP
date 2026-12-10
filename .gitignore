@@ -1,0 +1,36 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+target/
+*.jar
+*.war
+*.ear
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+credentials*.json
+
+# Databases & Logs
+*.h2.db
+*.mv.db
+*.trace.db
+*.log
+logs/
+
+# Uploads (runtime user files)
+uploads/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+tsconfig.tsbuildinfo

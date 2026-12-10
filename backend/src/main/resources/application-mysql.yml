@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/scholario_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${SPRING_DATASOURCE_USERNAME:scholario}
+    password: ${SPRING_DATASOURCE_PASSWORD:scholario_dev_pass}

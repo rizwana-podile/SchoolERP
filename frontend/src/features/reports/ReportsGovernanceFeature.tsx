@@ -12,7 +12,7 @@ export function ReportsGovernanceFeature({ mode }: { mode: "schools" | "users" |
   const [logs, setLogs] = useState<{ id: number; actorEmail: string; action: string; entityName: string; details: string; createdAt: string }[]>([]);
   const [settings, setSettings] = useState<{ id: number; settingKey: string; settingValue: string; description: string }[]>([]);
   const [schoolForm, setSchoolForm] = useState({ code: "", name: "", city: "", affiliationBoard: "CBSE", email: "", principalName: "" });
-  const [userForm, setUserForm] = useState({ fullName: "", email: "", password: "School@123", roleCode: "TEACHER" });
+  const [userForm, setUserForm] = useState({ fullName: "", email: "", password: "", roleCode: "TEACHER" });
   const [settingForm, setSettingForm] = useState({ settingKey: "", settingValue: "", description: "" });
 
   const load = () => {
@@ -81,16 +81,16 @@ export function ReportsGovernanceFeature({ mode }: { mode: "schools" | "users" |
     return (
       <div className="space-y-6">
         <Panel title="Create User & Assign Role">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              postData("/users", userForm).then(() => { notify("success", "User created"); setUserForm({ ...userForm, fullName: "", email: "" }); load(); }).catch((er) => notify("error", er.message));
-            }}
-            className="grid sm:grid-cols-5 gap-2 text-xs"
-          >
-            <input required placeholder="Full Name" value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
-            <input required type="email" placeholder="Email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
-            <input required type="password" placeholder="Password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/users", userForm).then(() => { notify("success", "User created"); setUserForm({ fullName: "", email: "", password: "", roleCode: "TEACHER" }); load(); }).catch((er) => notify("error", er.message));
+              }}
+              className="grid sm:grid-cols-5 gap-2 text-xs"
+            >
+              <input required placeholder="Full Name" value={userForm.fullName} onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input required type="email" placeholder="Email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input required minLength={6} type="password" placeholder="Temp Password (min 6)" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
             <select value={userForm.roleCode} onChange={(e) => setUserForm({ ...userForm, roleCode: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
               {["SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "HR_MANAGER", "LIBRARIAN", "TRANSPORT_MANAGER", "RECEPTIONIST", "HOSTEL_WARDEN", "PARENT", "STUDENT"].map((r) => (
                 <option key={r} value={r}>{r}</option>

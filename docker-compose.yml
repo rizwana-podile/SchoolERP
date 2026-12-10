@@ -5,8 +5,8 @@ services:
     environment:
       MYSQL_DATABASE: ${DB_NAME:-scholario_db}
       MYSQL_USER: ${DB_USER:-scholario}
-      MYSQL_PASSWORD: ${DB_PASSWORD:-scholario_dev_pass}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_dev_pass}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Configure DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Configure DB_ROOT_PASSWORD in .env}
     ports:
       - "3310:3306"
     healthcheck:
@@ -23,13 +23,16 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: mysql
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-scholario_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
-      SPRING_DATASOURCE_USERNAME: ${DB_USER:-scholario}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-scholario_dev_pass}
-      JWT_SECRET: ${JWT_SECRET:-ChangeThisDevSecretKeyForScholarioEnterpriseERP256BitMinimum!}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-scholario_db}
+      DB_USER: ${DB_USER:-scholario}
+      DB_PASSWORD: ${DB_PASSWORD:?Configure DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET in .env}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5175}
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_SANDBOX_SECRET: ${RAZORPAY_SANDBOX_SECRET:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}

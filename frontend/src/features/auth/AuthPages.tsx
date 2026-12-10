@@ -8,13 +8,14 @@ import { DEMO_ACCOUNTS, ROLE_SLUGS } from "../../routes/roleConfig";
 import type { AuthSession } from "../../types";
 
 const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === "true";
+const DEV_DEMO_CRED = import.meta.env.VITE_DEMO_PASSWORD || "";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { setSession, notify } = useAuth();
   const [busy, setBusy] = useState(false);
-  const { register, handleSubmit, setValue } = useForm({
-    defaultValues: { email: "schooladmin@scholario.demo", password: SHOW_DEMO ? "School@123" : "" },
+  const { register, handleSubmit, setValue, setFocus } = useForm({
+    defaultValues: { email: "schooladmin@scholario.demo", password: DEV_DEMO_CRED },
   });
 
   const doLogin = async (vals: { email: string; password: string }) => {
@@ -83,9 +84,11 @@ export function LoginPage() {
               <div>
                 <div className="flex justify-between items-center mb-3">
                   <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700">
-                    <KeyRound className="w-4 h-4" /> 12-Role Demo Accounts (Dev)
+                    <KeyRound className="w-4 h-4" /> 12-Role Demo Directory (Dev)
                   </span>
-                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">Pass: School@123</span>
+                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800">
+                    {DEV_DEMO_CRED ? "Env Quick-Login Active" : "Click role to prefill email"}
+                  </span>
                 </div>
                 <div className="grid sm:grid-cols-2 gap-2">
                   {DEMO_ACCOUNTS.map((a) => (
@@ -94,8 +97,12 @@ export function LoginPage() {
                       type="button"
                       onClick={() => {
                         setValue("email", a.email);
-                        setValue("password", "School@123");
-                        doLogin({ email: a.email, password: "School@123" });
+                        if (DEV_DEMO_CRED) {
+                          setValue("password", DEV_DEMO_CRED);
+                          doLogin({ email: a.email, password: DEV_DEMO_CRED });
+                        } else {
+                          setFocus("password");
+                        }
                       }}
                       className="text-left p-2.5 rounded-xl bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 transition-colors shadow-2xs"
                     >

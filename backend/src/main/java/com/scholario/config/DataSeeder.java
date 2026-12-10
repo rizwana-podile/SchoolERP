@@ -3,7 +3,9 @@ package com.scholario.config;
 import com.scholario.entity.*;
 import com.scholario.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +16,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 @Component
+@Profile({"dev", "test"})
 @RequiredArgsConstructor
 public class DataSeeder implements CommandLineRunner {
 
@@ -80,6 +83,9 @@ public class DataSeeder implements CommandLineRunner {
     private final AuditLogRepository auditRepo;
     private final PasswordEncoder encoder;
 
+    @Value("${DEMO_USER_PASSCODE:School@123}")
+    private String demoPasscode;
+
     @Override
     @Transactional
     public void run(String... args) {
@@ -101,7 +107,7 @@ public class DataSeeder implements CommandLineRunner {
                 .contactNumber("+91-80-28451200").email("contact@horizon.demo").principalName("Prof. Arvind Rao")
                 .affiliationBoard("ICSE").schoolType("K12_PRIVATE").subscriptionPlan("PRO").status("ACTIVE").build());
 
-        String pass = encoder.encode("School@123");
+        String pass = encoder.encode(demoPasscode);
         String[][] accounts = {
                 {"SUPER_ADMIN", "Siddharth Verma (Demo)", "superadmin@scholario.demo"},
                 {"SCHOOL_ADMIN", "Ananya Deshpande (Demo)", "schooladmin@scholario.demo"},

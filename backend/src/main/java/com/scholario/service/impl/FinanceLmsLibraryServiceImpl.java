@@ -57,8 +57,31 @@ public class FinanceLmsLibraryServiceImpl implements FinanceLmsLibraryService {
     private String razorpayKeyId;
     @Value("${app.razorpay.key-secret:}")
     private String razorpayKeySecret;
-    @Value("${app.razorpay.sandbox-secret:scholario_sandbox_hmac_secret_2026}")
+    @Value("${app.razorpay.sandbox-secret:}")
     private String sandboxSecret;
+
+    private volatile String ephemeralSandboxSecret;
+
+    private String resolveGatewaySecret() {
+        if (razorpayKeySecret != null && !razorpayKeySecret.isBlank()) {
+            return razorpayKeySecret;
+        }
+        if (sandboxSecret != null && !sandboxSecret.isBlank()) {
+            return sandboxSecret;
+        }
+        if (ephemeralSandboxSecret == null) {
+            synchronized (this) {
+                if (ephemeralSandboxSecret == null) {
+                    byte[] raw = new byte[32];
+                    new java.security.SecureRandom().nextBytes(raw);
+                    StringBuilder sb = new StringBuilder(64);
+                    for (byte b : raw) sb.append(String.format("%02x", b));
+                    ephemeralSandboxSecret = sb.toString();
+                }
+            }
+        }
+        return ephemeralSandboxSecret;
+    }
 
     @Override public List<FeeCategory> listFeeCategories() { return fcRepo.findBySchoolIdOrderByNameAsc(tenant.current().getSchoolId()); }
     @Override @Transactional public FeeCategory createFeeCategory(FeeCategory fc) { fc.setSchoolId(tenant.current().getSchoolId()); return fcRepo.save(fc); }
@@ -145,7 +168,7 @@ public class FinanceLmsLibraryServiceImpl implements FinanceLmsLibraryService {
             throw AppException.badRequest("Payment amount exceeds remaining invoice balance");
         }
         boolean sandbox = razorpayKeySecret == null || razorpayKeySecret.isBlank();
-        String secret = sandbox ? sandboxSecret : razorpayKeySecret;
+        String secret = resolveGatewaySecret();
         String orderId = "order_" + (sandbox ? "sbx_" : "rzp_") + UUID.randomUUID().toString().replace("-", "").substring(0, 14);
         String receiptNo = "RCPT-" + System.currentTimeMillis() % 10000000;
 
@@ -190,7 +213,7 @@ public class FinanceLmsLibraryServiceImpl implements FinanceLmsLibraryService {
         if (!tx.getPaymentId().equals(pay.getId())) {
             throw AppException.badRequest("Gateway order does not match payment record");
         }
-        String secret = (razorpayKeySecret == null || razorpayKeySecret.isBlank()) ? sandboxSecret : razorpayKeySecret;
+        String secret = resolveGatewaySecret();
         String expectedSig = HmacUtil.hmacSha256Hex(req.gatewayOrderId() + "|" + req.gatewayPaymentId(), secret);
         if (!HmacUtil.constantTimeEquals(expectedSig, req.gatewaySignature())) {
             tx.setGatewayStatus("SIGNATURE_FAILED");

@@ -30,7 +30,7 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:ScholarioEnterpriseDefaultDevSecretKey2026MustBe256BitsMinLength!}
+    secret: ${JWT_SECRET:}
     access-expiration-ms: 86400000
     refresh-expiration-ms: 604800000
   cors:
@@ -39,7 +39,7 @@ app:
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}
-    sandbox-secret: ${RAZORPAY_SANDBOX_SECRET:scholario_sandbox_hmac_secret_2026}
+    sandbox-secret: ${RAZORPAY_SANDBOX_SECRET:}
   integrations:
     smtp-from: ${SMTP_FROM:noreply@scholario.local}
     sms-provider-url: ${SMS_PROVIDER_URL:}

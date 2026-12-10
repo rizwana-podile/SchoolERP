@@ -236,6 +236,13 @@ public class AcademicAdmissionServiceImpl implements AcademicAdmissionService {
         return createStudentInternal(req, ay.getId(), null, true);
     }
 
+    private static final java.security.SecureRandom SECURE_RANDOM = new java.security.SecureRandom();
+    private static String generateTempCredential() {
+        byte[] bytes = new byte[9];
+        SECURE_RANDOM.nextBytes(bytes);
+        return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
     private Student createStudentInternal(StudentRequest req, Long ayId, Long admissionId, boolean createAccounts) {
         Long sid = req.schoolId() != null ? req.schoolId() : tenant.current().getSchoolId();
         long seq = studentRepo.count() + 1001;
@@ -251,7 +258,7 @@ public class AcademicAdmissionServiceImpl implements AcademicAdmissionService {
             Role stuRole = roleRepo.findByCode("STUDENT").orElseThrow();
             User su = userRepo.save(User.builder()
                     .schoolId(sid).fullName(req.fullName().trim()).email(req.email().trim().toLowerCase())
-                    .phone(req.phone()).passwordHash(encoder.encode("School@123")).status("ACTIVE").roles(Set.of(stuRole)).build());
+                    .phone(req.phone()).passwordHash(encoder.encode(generateTempCredential())).status("ACTIVE").roles(Set.of(stuRole)).build());
             stuUserId = su.getId();
         }
         Student s = studentRepo.save(Student.builder()
@@ -278,7 +285,7 @@ public class AcademicAdmissionServiceImpl implements AcademicAdmissionService {
                     Role pRole = roleRepo.findByCode("PARENT").orElseThrow();
                     User pu = userRepo.save(User.builder()
                             .schoolId(sid).fullName(req.parentName() != null ? req.parentName() : "Parent")
-                            .email(pEmail).phone(req.parentPhone()).passwordHash(encoder.encode("School@123"))
+                            .email(pEmail).phone(req.parentPhone()).passwordHash(encoder.encode(generateTempCredential()))
                             .status("ACTIVE").roles(Set.of(pRole)).build());
                     pUserId = pu.getId();
                 }

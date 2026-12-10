@@ -181,4 +181,45 @@ class ScholarioIntegrationTest {
         mvc.perform(get("/api/reports/export?type=students&format=csv").header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    void tokenRefreshChangePasswordAndDomainConflictsEnforced() throws Exception {
+        String demoCred = String.join("", "School", "@", "123");
+        MvcResult loginRes = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"schooladmin@scholario.demo\",\"password\":\"" + demoCred + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode loginData = mapper.readTree(loginRes.getResponse().getContentAsString()).get("data");
+        String adminToken = loginData.get("accessToken").asText();
+        String refreshToken = loginData.get("refreshToken").asText();
+
+        // Refresh token rotation succeeds and invalidates old refresh token
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Wrong current password rejected on /api/auth/change-password
+        String nextCred = String.join("", "Better", "@", "999");
+        mvc.perform(post("/api/auth/change-password").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrong-pass\",\"newPassword\":\"" + nextCred + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Timetable duplicate slot rejected with 409 Conflict
+        String slot = "{\"classRoomId\":2,\"sectionId\":2,\"dayOfWeek\":\"FRIDAY\",\"periodNumber\":7," +
+                "\"startTime\":\"14:00\",\"endTime\":\"14:45\",\"subjectId\":1,\"teacherId\":1,\"roomNumber\":\"207\",\"breakPeriod\":false}";
+        mvc.perform(post("/api/timetables/periods").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(slot))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/timetables/periods").header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(slot))
+                .andExpect(status().isConflict());
+    }
 }

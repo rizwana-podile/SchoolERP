@@ -1,9 +1,9 @@
 package com.scholario.repository;
 
 import com.scholario.entity.HostelComplaint;
-import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
-public interface HostelComplaintRepository extends JpaRepository<HostelComplaint, Long> {
+public interface HostelComplaintRepository extends SchoolScopedRepository<HostelComplaint, Long> {
     List<HostelComplaint> findBySchoolIdOrderByCreatedAtDesc(Long schoolId);
+    long countBySchoolIdAndStatus(Long schoolId, String status);
 }

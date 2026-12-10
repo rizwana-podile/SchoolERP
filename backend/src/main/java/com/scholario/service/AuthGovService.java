@@ -13,6 +13,7 @@ public interface AuthGovService {
     AuthResponse register(RegisterRequest req);
     Map<String, String> forgotPassword(ForgotPasswordRequest req);
     void resetPassword(ResetPasswordRequest req);
+    void changePassword(ChangePasswordRequest req);
     AuthUserDto me();
 
     List<School> listSchools();

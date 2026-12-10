@@ -18,6 +18,8 @@ public final class ScholarioDtos {
     public record ForgotPasswordRequest(@NotBlank @Email String email) {}
     public record ResetPasswordRequest(@NotBlank @Email String email, @NotBlank String token,
                                           @NotBlank @Size(min = 6) String newPassword) {}
+    public record ChangePasswordRequest(@NotBlank String currentPassword,
+                                        @NotBlank @Size(min = 6) String newPassword) {}
 
     public record AuthUserDto(Long id, Long schoolId, String schoolName, String fullName, String email,
                               String phone, String role, String status, List<String> permissions) {}

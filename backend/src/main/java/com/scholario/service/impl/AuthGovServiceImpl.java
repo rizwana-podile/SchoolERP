@@ -134,6 +134,19 @@ public class AuthGovServiceImpl implements AuthGovService {
     }
 
     @Override
+    @Transactional
+    public void changePassword(ChangePasswordRequest req) {
+        UserPrincipal up = tenant.current();
+        User u = userRepo.findById(up.getId()).orElseThrow(() -> AppException.notFound("Account not found"));
+        if (!encoder.matches(req.currentPassword(), u.getPasswordHash())) {
+            throw AppException.badRequest("Current password is incorrect");
+        }
+        u.setPasswordHash(encoder.encode(req.newPassword()));
+        userRepo.save(u);
+        tenant.audit(u.getSchoolId(), "CHANGE_PASSWORD", "User", u.getId(), "User updated own password");
+    }
+
+    @Override
     public AuthUserDto me() {
         UserPrincipal up = tenant.current();
         User u = userRepo.findById(up.getId()).orElseThrow();

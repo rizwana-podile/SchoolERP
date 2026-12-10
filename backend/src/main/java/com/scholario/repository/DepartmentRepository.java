@@ -1,9 +1,10 @@
 package com.scholario.repository;
 
 import com.scholario.entity.Department;
-import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
+import java.util.Optional;
 
-public interface DepartmentRepository extends JpaRepository<Department, Long> {
+public interface DepartmentRepository extends SchoolScopedRepository<Department, Long> {
     List<Department> findBySchoolIdOrderByNameAsc(Long schoolId);
+    Optional<Department> findBySchoolIdAndCode(Long schoolId, String code);
 }

@@ -1,9 +1,9 @@
 package com.scholario.repository;
 
 import com.scholario.entity.Supplier;
-import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
-public interface SupplierRepository extends JpaRepository<Supplier, Long> {
+public interface SupplierRepository extends SchoolScopedRepository<Supplier, Long> {
     List<Supplier> findBySchoolIdOrderByNameAsc(Long schoolId);
+    List<Supplier> findBySchoolIdAndCategory(Long schoolId, String category);
 }

@@ -64,6 +64,12 @@ public class AuthGovController {
         return ApiResponse.ok("Password updated", null);
     }
 
+    @PostMapping("/auth/change-password")
+    public ApiResponse<Void> changePassword(@Valid @RequestBody ChangePasswordRequest req) {
+        authGovService.changePassword(req);
+        return ApiResponse.ok("Password changed successfully", null);
+    }
+
     @GetMapping("/auth/me")
     public ApiResponse<AuthUserDto> me() {
         return ApiResponse.ok(authGovService.me());

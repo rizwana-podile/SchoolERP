@@ -1,12 +1,12 @@
 package com.scholario.repository;
 
 import com.scholario.entity.Teacher;
-import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
-public interface TeacherRepository extends JpaRepository<Teacher, Long> {
+public interface TeacherRepository extends SchoolScopedRepository<Teacher, Long> {
     List<Teacher> findBySchoolIdOrderByFullNameAsc(Long schoolId);
+    List<Teacher> findBySchoolIdAndDepartmentIdOrderByFullNameAsc(Long schoolId, Long departmentId);
     Optional<Teacher> findByUserId(Long userId);
-    long countBySchoolId(Long schoolId);
+    Optional<Teacher> findBySchoolIdAndEmployeeCode(Long schoolId, String employeeCode);
 }

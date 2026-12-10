@@ -1,9 +1,10 @@
 package com.scholario.repository;
 
 import com.scholario.entity.FeeCategory;
-import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
+import java.util.Optional;
 
-public interface FeeCategoryRepository extends JpaRepository<FeeCategory, Long> {
+public interface FeeCategoryRepository extends SchoolScopedRepository<FeeCategory, Long> {
     List<FeeCategory> findBySchoolIdOrderByNameAsc(Long schoolId);
+    Optional<FeeCategory> findBySchoolIdAndCode(Long schoolId, String code);
 }

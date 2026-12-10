@@ -11,6 +11,9 @@ export function InventoryFeature() {
   const [suppliers, setSuppliers] = useState<{ id: number; name: string; contactPerson: string; phone: string }[]>([]);
   const [pos, setPos] = useState<{ id: number; poNumber: string; supplierId: number; itemId: number; quantity: number; totalCost: number; status: string }[]>([]);
   const [itemForm, setItemForm] = useState({ itemCode: "", name: "", category: "STATIONERY", quantity: "25", minThreshold: "10", unitCost: "100", location: "Central Store" });
+  const [supForm, setSupForm] = useState({ name: "", contactPerson: "", phone: "", email: "", category: "STATIONERY" });
+  const [poForm, setPoForm] = useState({ supplierId: "1", itemId: "1", quantity: "10", totalCost: "1000" });
+  const [assetForm, setAssetForm] = useState({ assetTag: "", name: "", category: "IT_HARDWARE", assignedTo: "Computer Lab", conditionStatus: "GOOD" });
 
   const load = () => {
     getData<typeof items>("/inventory/items").then(setItems).catch(() => {});
@@ -70,6 +73,20 @@ export function InventoryFeature() {
 
       <div className="grid lg:grid-cols-2 gap-6">
         <Panel title="Tracked School Assets">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              postData("/inventory/assets", assetForm)
+                .then(() => { notify("success", "Asset registered"); setAssetForm({ ...assetForm, assetTag: "", name: "" }); load(); })
+                .catch((er) => notify("error", er.message));
+            }}
+            className="grid grid-cols-4 gap-2 text-xs mb-3"
+          >
+            <input required placeholder="Tag (AST-10)" value={assetForm.assetTag} onChange={(e) => setAssetForm({ ...assetForm, assetTag: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <input required placeholder="Asset Name" value={assetForm.name} onChange={(e) => setAssetForm({ ...assetForm, name: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <input required placeholder="Assigned To" value={assetForm.assignedTo} onChange={(e) => setAssetForm({ ...assetForm, assignedTo: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <button className="py-1.5 rounded-xl bg-blue-600 text-white font-semibold">Add Asset</button>
+          </form>
           <div className="space-y-2 text-xs">
             {assets.map((a) => (
               <div key={a.id} className="p-2.5 rounded-xl border flex justify-between items-center">
@@ -81,6 +98,38 @@ export function InventoryFeature() {
         </Panel>
 
         <Panel title="Suppliers & Purchase Orders">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              postData("/inventory/suppliers", supForm)
+                .then(() => { notify("success", "Supplier added"); setSupForm({ ...supForm, name: "", contactPerson: "", phone: "", email: "" }); load(); })
+                .catch((er) => notify("error", er.message));
+            }}
+            className="grid grid-cols-4 gap-2 text-xs mb-3"
+          >
+            <input required placeholder="Supplier Name" value={supForm.name} onChange={(e) => setSupForm({ ...supForm, name: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <input required placeholder="Contact" value={supForm.contactPerson} onChange={(e) => setSupForm({ ...supForm, contactPerson: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <input required placeholder="Phone" value={supForm.phone} onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <button className="py-1.5 rounded-xl border font-semibold">Add Supplier</button>
+          </form>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              postData("/inventory/purchase-orders", { supplierId: Number(poForm.supplierId), itemId: Number(poForm.itemId), quantity: Number(poForm.quantity), totalCost: Number(poForm.totalCost) })
+                .then(() => { notify("success", "Purchase order placed"); load(); })
+                .catch((er) => notify("error", er.message));
+            }}
+            className="grid grid-cols-4 gap-2 text-xs mb-3"
+          >
+            <select value={poForm.supplierId} onChange={(e) => setPoForm({ ...poForm, supplierId: e.target.value })} className="px-2 py-1.5 border rounded-xl bg-white">
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <select value={poForm.itemId} onChange={(e) => setPoForm({ ...poForm, itemId: e.target.value })} className="px-2 py-1.5 border rounded-xl bg-white">
+              {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+            </select>
+            <input type="number" min={1} placeholder="Qty" value={poForm.quantity} onChange={(e) => setPoForm({ ...poForm, quantity: e.target.value })} className="px-2 py-1.5 border rounded-xl" />
+            <button className="py-1.5 rounded-xl bg-blue-600 text-white font-semibold">Create PO</button>
+          </form>
           <div className="space-y-2 text-xs mb-3">
             {suppliers.map((s) => (
               <div key={s.id} className="p-2 rounded-lg bg-slate-50 flex justify-between">

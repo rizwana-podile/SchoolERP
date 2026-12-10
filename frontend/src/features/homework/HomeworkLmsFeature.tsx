@@ -13,9 +13,12 @@ export function HomeworkLmsFeature() {
   const [sections, setSections] = useState<{ id: number; name: string }[]>([]);
   const [subjects, setSubjects] = useState<{ id: number; name: string }[]>([]);
   const [hwForm, setHwForm] = useState({ classRoomId: "2", sectionId: "2", subjectId: "1", title: "", instructions: "", dueDate: new Date().toISOString().slice(0, 10) });
+  const [asgForm, setAsgForm] = useState({ classRoomId: "2", sectionId: "2", subjectId: "1", title: "", description: "", dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), maxMarks: "20" });
   const [matForm, setMatForm] = useState({ classRoomId: "2", subjectId: "1", chapterName: "", title: "", materialType: "NOTES", externalUrl: "", description: "" });
+  const [matFile, setMatFile] = useState<File | null>(null);
   const [subText, setSubText] = useState<Record<number, string>>({});
-  const [submissions, setSubmissions] = useState<Record<number, { id: number; studentId: number; submissionText: string; lateSubmission: boolean; marksAwarded?: number; status: string }[]>>({});
+  const [gradeInputs, setGradeInputs] = useState<Record<number, { marks: string; feedback: string }>>({});
+  const [submissions, setSubmissions] = useState<Record<number, { id: number; studentId: number; submissionText: string; lateSubmission: boolean; marksAwarded?: number; feedback?: string; status: string }[]>>({});
 
   const isTeacher = ["SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "TEACHER"].includes(user?.role || "");
 
@@ -83,8 +86,9 @@ export function HomeworkLmsFeature() {
                 fd.append("materialType", matForm.materialType);
                 if (matForm.externalUrl) fd.append("externalUrl", matForm.externalUrl);
                 if (matForm.description) fd.append("description", matForm.description);
+                if (matFile) fd.append("file", matFile);
                 postMultipart("/lms/materials", fd)
-                  .then(() => { notify("success", "Study material published"); setMatForm({ ...matForm, chapterName: "", title: "", externalUrl: "", description: "" }); load(); })
+                  .then(() => { notify("success", "Study material published"); setMatForm({ ...matForm, chapterName: "", title: "", externalUrl: "", description: "" }); setMatFile(null); load(); })
                   .catch((er) => notify("error", er.message));
               }}
               className="space-y-3 text-xs"
@@ -103,9 +107,50 @@ export function HomeworkLmsFeature() {
               <input required placeholder="Chapter Name" value={matForm.chapterName} onChange={(e) => setMatForm({ ...matForm, chapterName: e.target.value })} className="w-full px-3 py-2 border rounded-xl" />
               <input required placeholder="Resource Title" value={matForm.title} onChange={(e) => setMatForm({ ...matForm, title: e.target.value })} className="w-full px-3 py-2 border rounded-xl" />
               <input placeholder="External Link (optional)" value={matForm.externalUrl} onChange={(e) => setMatForm({ ...matForm, externalUrl: e.target.value })} className="w-full px-3 py-2 border rounded-xl" />
+              <label className="block text-[11px] text-slate-600">
+                Attach PDF/Worksheet (optional):
+                <input type="file" onChange={(e) => setMatFile(e.target.files?.[0] || null)} className="mt-1 block w-full text-xs" />
+              </label>
               <button className="w-full py-2 rounded-xl bg-blue-600 text-white font-semibold">Publish LMS Resource</button>
             </form>
           </Panel>
+
+          <div className="lg:col-span-2">
+          <Panel title="Create Graded Assignment">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/assignments", {
+                  title: asgForm.title,
+                  description: asgForm.description,
+                  classRoomId: Number(asgForm.classRoomId),
+                  sectionId: Number(asgForm.sectionId),
+                  subjectId: Number(asgForm.subjectId),
+                  dueDate: `${asgForm.dueDate}T23:59:00Z`,
+                  maxMarks: Number(asgForm.maxMarks),
+                })
+                  .then(() => { notify("success", "Graded assignment created"); setAsgForm({ ...asgForm, title: "", description: "" }); load(); })
+                  .catch((er) => notify("error", er.message));
+              }}
+              className="grid sm:grid-cols-6 gap-2 text-xs"
+            >
+              <select value={asgForm.classRoomId} onChange={(e) => setAsgForm({ ...asgForm, classRoomId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select value={asgForm.sectionId} onChange={(e) => setAsgForm({ ...asgForm, sectionId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                {sections.map((s) => <option key={s.id} value={s.id}>Sec {s.name}</option>)}
+              </select>
+              <select value={asgForm.subjectId} onChange={(e) => setAsgForm({ ...asgForm, subjectId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                {subjects.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}
+              </select>
+              <input required placeholder="Assignment Title" value={asgForm.title} onChange={(e) => setAsgForm({ ...asgForm, title: e.target.value })} className="sm:col-span-2 px-2.5 py-2 border rounded-xl" />
+              <input type="number" min={1} max={100} value={asgForm.maxMarks} onChange={(e) => setAsgForm({ ...asgForm, maxMarks: e.target.value })} placeholder="Max Marks" className="px-2.5 py-2 border rounded-xl" />
+              <input required placeholder="Instructions / Rubric" value={asgForm.description} onChange={(e) => setAsgForm({ ...asgForm, description: e.target.value })} className="sm:col-span-4 px-2.5 py-2 border rounded-xl" />
+              <input type="date" value={asgForm.dueDate} onChange={(e) => setAsgForm({ ...asgForm, dueDate: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Create Assignment</button>
+            </form>
+          </Panel>
+          </div>
         </div>
       )}
 
@@ -189,12 +234,35 @@ export function HomeworkLmsFeature() {
                     <StatusBadge status={sub.status} />
                     {sub.marksAwarded != null && <span className="font-bold">Score: {sub.marksAwarded}/{a.maxMarks}</span>}
                     {isTeacher && sub.status !== "GRADED" && (
-                      <button
-                        onClick={() => patchData(`/assignments/submissions/${sub.id}/grade`, { marksAwarded: a.maxMarks - 2, feedback: "Good work" }).then(load)}
-                        className="px-2 py-1 rounded bg-emerald-600 text-white"
-                      >
-                        Grade
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          max={a.maxMarks}
+                          placeholder={String(a.maxMarks)}
+                          value={gradeInputs[sub.id]?.marks ?? ""}
+                          onChange={(e) => setGradeInputs({ ...gradeInputs, [sub.id]: { marks: e.target.value, feedback: gradeInputs[sub.id]?.feedback || "" } })}
+                          className="w-16 px-2 py-1 border rounded-lg text-xs"
+                        />
+                        <input
+                          placeholder="Feedback"
+                          value={gradeInputs[sub.id]?.feedback ?? ""}
+                          onChange={(e) => setGradeInputs({ ...gradeInputs, [sub.id]: { marks: gradeInputs[sub.id]?.marks || String(a.maxMarks), feedback: e.target.value } })}
+                          className="w-28 px-2 py-1 border rounded-lg text-xs"
+                        />
+                        <button
+                          onClick={() => {
+                            const g = gradeInputs[sub.id];
+                            const score = g?.marks ? Number(g.marks) : a.maxMarks;
+                            patchData(`/assignments/submissions/${sub.id}/grade`, { marksAwarded: score, feedback: g?.feedback || "Reviewed" })
+                              .then(() => { notify("success", "Submission graded"); load(); })
+                              .catch((er) => notify("error", er.message));
+                          }}
+                          className="px-2 py-1 rounded bg-emerald-600 text-white"
+                        >
+                          Grade
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

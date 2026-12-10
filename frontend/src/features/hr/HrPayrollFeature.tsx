@@ -7,9 +7,12 @@ import { useAuth } from "../../context/AuthContext";
 export function HrPayrollFeature({ mode = "hr" }: { mode?: "hr" | "payroll" }) {
   const { user, notify } = useAuth();
   const [employees, setEmployees] = useState<{ id: number; employeeCode: string; fullName: string; designation: string; staffType: string; joiningDate: string; status: string }[]>([]);
+  const [staffAttendance, setStaffAttendance] = useState<{ id: number; employeeId: number; attendanceDate: string; status: string; remarks?: string }[]>([]);
   const [leaves, setLeaves] = useState<{ id: number; employeeId: number; leaveType: string; startDate: string; endDate: string; daysCount: number; reason: string; status: string }[]>([]);
   const [payrolls, setPayrolls] = useState<{ id: number; employeeId: number; payMonth: number; payYear: number; basicSalary: number; netSalary: number; status: string }[]>([]);
   const [empForm, setEmpForm] = useState({ employeeCode: "", fullName: "", email: "", designation: "", staffType: "NON_TEACHING", joiningDate: new Date().toISOString().slice(0, 10) });
+  const [salForm, setSalForm] = useState({ employeeId: "1", basicSalary: "35000", hraAllowance: "8000", otherAllowances: "2000", pfDeduction: "1800", taxDeduction: "1500" });
+  const [attForm, setAttForm] = useState({ employeeId: "1", attendanceDate: new Date().toISOString().slice(0, 10), status: "PRESENT", remarks: "" });
   const [leaveForm, setLeaveForm] = useState({ leaveType: "CASUAL", startDate: new Date().toISOString().slice(0, 10), endDate: new Date().toISOString().slice(0, 10), daysCount: "1", reason: "" });
   const [payForm, setPayForm] = useState({ employeeId: "1", payMonth: String(new Date().getMonth() + 1), payYear: String(new Date().getFullYear()), bonus: "0" });
 
@@ -17,7 +20,10 @@ export function HrPayrollFeature({ mode = "hr" }: { mode?: "hr" | "payroll" }) {
   const canApproveLeave = ["SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "HR_MANAGER"].includes(user?.role || "");
 
   const load = () => {
-    if (isHr) getData<typeof employees>("/hr/employees").then(setEmployees).catch(() => {});
+    if (isHr) {
+      getData<typeof employees>("/hr/employees").then(setEmployees).catch(() => {});
+      getData<typeof staffAttendance>("/hr/attendance").then(setStaffAttendance).catch(() => {});
+    }
     getData<typeof leaves>("/hr/leaves").then(setLeaves).catch(() => {});
     getData<typeof payrolls>("/payroll").then(setPayrolls).catch(() => {});
   };
@@ -58,6 +64,67 @@ export function HrPayrollFeature({ mode = "hr" }: { mode?: "hr" | "payroll" }) {
             </tbody>
           </table>
         </Panel>
+      )}
+
+      {mode === "hr" && isHr && (
+        <div className="grid lg:grid-cols-2 gap-6">
+          <Panel title="Configure Employee Salary Structure">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/hr/salary-structures", {
+                  employeeId: Number(salForm.employeeId),
+                  basicSalary: Number(salForm.basicSalary),
+                  hraAllowance: Number(salForm.hraAllowance),
+                  otherAllowances: Number(salForm.otherAllowances),
+                  pfDeduction: Number(salForm.pfDeduction),
+                  taxDeduction: Number(salForm.taxDeduction),
+                })
+                  .then(() => { notify("success", "Salary structure saved"); })
+                  .catch((er) => notify("error", er.message));
+              }}
+              className="grid grid-cols-3 gap-2 text-xs"
+            >
+              <select value={salForm.employeeId} onChange={(e) => setSalForm({ ...salForm, employeeId: e.target.value })} className="col-span-3 px-2.5 py-2 border rounded-xl bg-white">
+                {employees.map((e) => <option key={e.id} value={e.id}>{e.fullName} ({e.employeeCode})</option>)}
+              </select>
+              <input type="number" min={0} placeholder="Basic" value={salForm.basicSalary} onChange={(e) => setSalForm({ ...salForm, basicSalary: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input type="number" min={0} placeholder="HRA" value={salForm.hraAllowance} onChange={(e) => setSalForm({ ...salForm, hraAllowance: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input type="number" min={0} placeholder="Allowances" value={salForm.otherAllowances} onChange={(e) => setSalForm({ ...salForm, otherAllowances: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input type="number" min={0} placeholder="PF Ded." value={salForm.pfDeduction} onChange={(e) => setSalForm({ ...salForm, pfDeduction: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input type="number" min={0} placeholder="Tax Ded." value={salForm.taxDeduction} onChange={(e) => setSalForm({ ...salForm, taxDeduction: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Save Salary</button>
+            </form>
+          </Panel>
+
+          <Panel title="Staff Daily Attendance">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/hr/attendance", { ...attForm, employeeId: Number(attForm.employeeId) })
+                  .then(() => { notify("success", "Staff attendance marked"); setAttForm({ ...attForm, remarks: "" }); load(); })
+                  .catch((er) => notify("error", er.message));
+              }}
+              className="grid grid-cols-4 gap-2 text-xs mb-3"
+            >
+              <select value={attForm.employeeId} onChange={(e) => setAttForm({ ...attForm, employeeId: e.target.value })} className="col-span-2 px-2.5 py-2 border rounded-xl bg-white">
+                {employees.map((e) => <option key={e.id} value={e.id}>{e.fullName}</option>)}
+              </select>
+              <select value={attForm.status} onChange={(e) => setAttForm({ ...attForm, status: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                <option value="PRESENT">Present</option><option value="ABSENT">Absent</option><option value="HALF_DAY">Half-Day</option>
+              </select>
+              <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Record</button>
+            </form>
+            <div className="max-h-32 overflow-y-auto space-y-1 text-xs">
+              {staffAttendance.slice(0, 6).map((a) => (
+                <div key={a.id} className="flex justify-between p-1.5 rounded bg-slate-50">
+                  <span>Emp #{a.employeeId} ({a.attendanceDate})</span>
+                  <StatusBadge status={a.status} />
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
       )}
 
       <Panel title="Leave Requests & Approvals">

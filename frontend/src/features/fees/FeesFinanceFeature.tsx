@@ -33,11 +33,17 @@ export function FeesFinanceFeature() {
   const { user, notify } = useAuth();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [categories, setCategories] = useState<{ id: number; code: string; name: string }[]>([]);
+  const [structures, setStructures] = useState<{ id: number; classRoomId: number; feeCategoryId: number; amount: number; frequency: string }[]>([]);
+  const [discounts, setDiscounts] = useState<{ id: number; name: string; discountType: string; discountValue: number }[]>([]);
+  const [scholarships, setScholarships] = useState<{ id: number; name: string; criteria: string; amount: number }[]>([]);
   const [refunds, setRefunds] = useState<{ id: number; paymentId: number; amount: number; reason: string; status: string }[]>([]);
   const [expenses, setExpenses] = useState<{ id: number; category: string; description: string; amount: number; expenseDate: string }[]>([]);
   const [students, setStudents] = useState<{ id: number; fullName: string }[]>([]);
+  const [classes, setClasses] = useState<{ id: number; name: string }[]>([]);
   const [genForm, setGenForm] = useState({ studentId: "1", title: "Term Fee Invoice", installmentLabel: "TERM-3", discountAmount: "0" });
   const [expForm, setExpForm] = useState({ category: "UTILITIES", description: "", amount: "", expenseDate: new Date().toISOString().slice(0, 10) });
+  const [structForm, setStructForm] = useState({ classRoomId: "2", feeCategoryId: "1", amount: "5000", frequency: "TERM" });
   const [checkoutTarget, setCheckoutTarget] = useState<Invoice | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [orderInfo, setOrderInfo] = useState<{
@@ -54,8 +60,13 @@ export function FeesFinanceFeature() {
     getData<Invoice[]>("/fees/invoices").then(setInvoices).catch(() => {});
     getData<Payment[]>("/fees/payments").then(setPayments).catch(() => {});
     if (isFinance) {
+      getData<typeof categories>("/fees/categories").then(setCategories).catch(() => {});
+      getData<typeof structures>("/fees/structures").then(setStructures).catch(() => {});
+      getData<typeof discounts>("/fees/discounts").then(setDiscounts).catch(() => {});
+      getData<typeof scholarships>("/fees/scholarships").then(setScholarships).catch(() => {});
       getData<typeof refunds>("/fees/refunds").then(setRefunds).catch(() => {});
       getData<typeof expenses>("/fees/expenses").then(setExpenses).catch(() => {});
+      getData<typeof classes>("/academics/classes").then(setClasses).catch(() => {});
       getData<PagedResponse<{ id: number; fullName: string }>>("/students?size=100").then((r) => setStudents(r.content)).catch(() => {});
     }
   };
@@ -96,29 +107,55 @@ export function FeesFinanceFeature() {
   return (
     <div className="space-y-6">
       {isFinance && (
-        <Panel title="Generate Student Fee Invoice" subtitle="Calculates fee structure & optional concession">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              postData("/fees/invoices/generate", {
-                studentId: Number(genForm.studentId),
-                title: genForm.title,
-                installmentLabel: genForm.installmentLabel,
-                discountAmount: Number(genForm.discountAmount || 0),
-              }).then(() => { notify("success", "Invoice generated"); load(); }).catch((er) => notify("error", er.message));
-            }}
-            className="grid sm:grid-cols-5 gap-3 text-sm"
-          >
-            <select value={genForm.studentId} onChange={(e) => setGenForm({ ...genForm, studentId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
-              {students.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
-            </select>
-            <input required value={genForm.title} onChange={(e) => setGenForm({ ...genForm, title: e.target.value })} placeholder="Invoice Title" className="sm:col-span-2 px-3 py-2 border rounded-xl" />
-            <input type="number" min={0} value={genForm.discountAmount} onChange={(e) => setGenForm({ ...genForm, discountAmount: e.target.value })} placeholder="Discount (INR)" className="px-3 py-2 border rounded-xl" />
-            <button className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold inline-flex items-center justify-center gap-1">
-              <Plus className="w-4 h-4" /> Generate
-            </button>
-          </form>
-        </Panel>
+        <div className="grid lg:grid-cols-2 gap-6">
+          <Panel title="Generate Student Fee Invoice" subtitle="Calculates fee structure & optional concession">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/fees/invoices/generate", {
+                  studentId: Number(genForm.studentId),
+                  title: genForm.title,
+                  installmentLabel: genForm.installmentLabel,
+                  discountAmount: Number(genForm.discountAmount || 0),
+                }).then(() => { notify("success", "Invoice generated"); load(); }).catch((er) => notify("error", er.message));
+              }}
+              className="grid sm:grid-cols-4 gap-2 text-xs"
+            >
+              <select value={genForm.studentId} onChange={(e) => setGenForm({ ...genForm, studentId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                {students.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
+              </select>
+              <input required value={genForm.title} onChange={(e) => setGenForm({ ...genForm, title: e.target.value })} placeholder="Invoice Title" className="px-2.5 py-2 border rounded-xl" />
+              <input type="number" min={0} value={genForm.discountAmount} onChange={(e) => setGenForm({ ...genForm, discountAmount: e.target.value })} placeholder="Discount" className="px-2.5 py-2 border rounded-xl" />
+              <button className="px-3 py-2 rounded-xl bg-blue-600 text-white font-semibold inline-flex items-center justify-center gap-1">
+                <Plus className="w-3.5 h-3.5" /> Generate
+              </button>
+            </form>
+          </Panel>
+
+          <Panel title="Configure Class Fee Structure">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/fees/structures", {
+                  classRoomId: Number(structForm.classRoomId),
+                  feeCategoryId: Number(structForm.feeCategoryId),
+                  amount: Number(structForm.amount),
+                  frequency: structForm.frequency,
+                }).then(() => { notify("success", "Fee structure saved"); load(); }).catch((er) => notify("error", er.message));
+              }}
+              className="grid sm:grid-cols-4 gap-2 text-xs"
+            >
+              <select value={structForm.classRoomId} onChange={(e) => setStructForm({ ...structForm, classRoomId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select value={structForm.feeCategoryId} onChange={(e) => setStructForm({ ...structForm, feeCategoryId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                {categories.map((fc) => <option key={fc.id} value={fc.id}>{fc.name}</option>)}
+              </select>
+              <input type="number" min={1} value={structForm.amount} onChange={(e) => setStructForm({ ...structForm, amount: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Add Rule</button>
+            </form>
+          </Panel>
+        </div>
       )}
 
       <Panel title="Fee Invoices" subtitle="Pay online via Razorpay Test/Sandbox HMAC Verification or record offline counter collection">
@@ -175,7 +212,7 @@ export function FeesFinanceFeature() {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase text-slate-500 border-b">
-              <th className="py-2">Receipt #</th><th className="py-2">Amount</th><th className="py-2">Method</th><th className="py-2">Status</th><th className="py-2 text-right">PDF</th>
+              <th className="py-2">Receipt #</th><th className="py-2">Amount</th><th className="py-2">Method</th><th className="py-2">Status</th><th className="py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -185,11 +222,21 @@ export function FeesFinanceFeature() {
                 <td className="py-2.5 font-semibold">INR {p.amount.toLocaleString()}</td>
                 <td className="py-2.5 text-xs">{p.paymentMethod}</td>
                 <td className="py-2.5"><StatusBadge status={p.status} /></td>
-                <td className="py-2.5 text-right">
+                <td className="py-2.5 text-right space-x-1.5">
                   {p.status === "SUCCESS" && (
-                    <button onClick={() => downloadBinary(`/fees/payments/${p.id}/receipt/pdf`, `receipt-${p.receiptNumber}.pdf`)} className="px-2.5 py-1 rounded-lg border text-xs inline-flex items-center gap-1 text-blue-700">
-                      <Download className="w-3.5 h-3.5" /> Receipt PDF
-                    </button>
+                    <>
+                      <button onClick={() => downloadBinary(`/fees/payments/${p.id}/receipt/pdf`, `receipt-${p.receiptNumber}.pdf`)} className="px-2.5 py-1 rounded-lg border text-xs inline-flex items-center gap-1 text-blue-700">
+                        <Download className="w-3.5 h-3.5" /> Receipt PDF
+                      </button>
+                      {isFinance && (
+                        <button
+                          onClick={() => postData("/fees/refunds", { paymentId: p.id, amount: p.amount, reason: "Account adjustment" }).then(() => { notify("success", "Refund requested"); load(); })}
+                          className="px-2 py-1 rounded-lg border text-xs text-rose-600"
+                        >
+                          Refund
+                        </button>
+                      )}
+                    </>
                   )}
                 </td>
               </tr>
@@ -199,7 +246,15 @@ export function FeesFinanceFeature() {
       </Panel>
 
       {isFinance && (
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid lg:grid-cols-3 gap-6">
+          <Panel title="Discounts & Scholarships">
+            <div className="space-y-2 text-xs">
+              {discounts.map((d) => <div key={d.id} className="p-2 rounded-lg bg-slate-50 flex justify-between"><b>{d.name}</b><span>{d.discountValue} ({d.discountType})</span></div>)}
+              {scholarships.map((s) => <div key={s.id} className="p-2 rounded-lg border flex justify-between"><div><b>{s.name}</b><div className="text-slate-400">{s.criteria}</div></div><span>INR {s.amount}</span></div>)}
+              <div className="pt-2 text-slate-400">Active fee rules: {structures.length}</div>
+            </div>
+          </Panel>
+
           <Panel title="School Expenses Ledger">
             <form
               onSubmit={(e) => {
@@ -208,17 +263,17 @@ export function FeesFinanceFeature() {
                   notify("success", "Expense recorded"); setExpForm({ ...expForm, description: "", amount: "" }); load();
                 });
               }}
-              className="grid sm:grid-cols-4 gap-2 mb-4 text-xs"
+              className="grid grid-cols-2 gap-2 mb-4 text-xs"
             >
               <input required placeholder="Category" value={expForm.category} onChange={(e) => setExpForm({ ...expForm, category: e.target.value })} className="px-2.5 py-1.5 border rounded-lg" />
-              <input required placeholder="Description" value={expForm.description} onChange={(e) => setExpForm({ ...expForm, description: e.target.value })} className="px-2.5 py-1.5 border rounded-lg" />
               <input required type="number" placeholder="Amount" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} className="px-2.5 py-1.5 border rounded-lg" />
-              <button className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">Add Expense</button>
+              <input required placeholder="Description" value={expForm.description} onChange={(e) => setExpForm({ ...expForm, description: e.target.value })} className="col-span-2 px-2.5 py-1.5 border rounded-lg" />
+              <button className="col-span-2 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-semibold">Add Expense</button>
             </form>
             <div className="space-y-2 text-xs">
               {expenses.map((ex) => (
                 <div key={ex.id} className="p-2.5 rounded-xl bg-slate-50 flex justify-between">
-                  <div><b>{ex.category}</b> — {ex.description} <span className="text-slate-400">({ex.expenseDate})</span></div>
+                  <div><b>{ex.category}</b> — {ex.description}</div>
                   <div className="font-bold">INR {ex.amount.toLocaleString()}</div>
                 </div>
               ))}

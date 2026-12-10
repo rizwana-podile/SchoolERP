@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { CheckSquare } from "lucide-react";
-import { getData, postData } from "../../services/api";
+import { AlertTriangle, CheckSquare } from "lucide-react";
+import { getData, patchData, postData } from "../../services/api";
 import { EmptyState, Panel, StatusBadge } from "../../components/UiPrimitives";
 import { useAuth } from "../../context/AuthContext";
 import type { PagedResponse } from "../../types";
@@ -15,15 +15,30 @@ export function AttendanceFeature() {
   const [students, setStudents] = useState<{ id: number; fullName: string; admissionNumber: string; rollNumber?: number }[]>([]);
   const [marksMap, setMarksMap] = useState<Record<number, string>>({});
   const [history, setHistory] = useState<{ id: number; studentId: number; attendanceDate: string; status: string; remarks?: string }[]>([]);
+  const [corrections, setCorrections] = useState<{ id: number; attendanceId: number; requestedStatus: string; reason: string; approvalStatus: string }[]>([]);
+  const [summary, setSummary] = useState<{ totalDays: number; presentDays: number; percentage: number; lowAttendanceAlert: boolean } | null>(null);
+  const [corrForm, setCorrForm] = useState({ attendanceId: "", requestedStatus: "APPROVED_LEAVE", reason: "" });
 
   const isMarker = ["SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL", "TEACHER"].includes(user?.role || "");
+  const isApprover = ["SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL"].includes(user?.role || "");
+
+  const loadCorrections = () => {
+    getData<typeof corrections>("/attendance/corrections").then(setCorrections).catch(() => {});
+  };
 
   useEffect(() => {
+    loadCorrections();
     if (isMarker) {
       getData<typeof classes>("/academics/classes").then(setClasses).catch(() => {});
       getData<typeof sections>("/academics/sections").then(setSections).catch(() => {});
     } else {
-      getData<typeof history>("/attendance").then(setHistory).catch(() => {});
+      getData<typeof history>("/attendance").then((rows) => {
+        setHistory(rows);
+        if (rows.length) {
+          setCorrForm((f) => ({ ...f, attendanceId: String(rows[0].id) }));
+          getData<NonNullable<typeof summary>>(`/attendance/summary/${rows[0].studentId}`).then(setSummary).catch(() => {});
+        }
+      }).catch(() => {});
     }
   }, [isMarker]);
 
@@ -52,6 +67,16 @@ export function AttendanceFeature() {
 
   return (
     <div className="space-y-6">
+      {summary && (
+        <div className={`p-4 rounded-2xl border text-sm flex items-center justify-between ${summary.lowAttendanceAlert ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-emerald-50 border-emerald-200 text-emerald-800"}`}>
+          <div className="flex items-center gap-2 font-semibold">
+            {summary.lowAttendanceAlert && <AlertTriangle className="w-4 h-4" />}
+            Attendance Rate: {summary.percentage}% ({summary.presentDays}/{summary.totalDays} days present)
+          </div>
+          {summary.lowAttendanceAlert && <span className="text-xs font-bold">Low Attendance Alert (&lt;75%)</span>}
+        </div>
+      )}
+
       {isMarker ? (
         <Panel
           title="Daily Student Attendance"
@@ -110,12 +135,13 @@ export function AttendanceFeature() {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase text-slate-500 border-b">
-                <th className="py-2">Date</th><th className="py-2">Student ID</th><th className="py-2">Status</th><th className="py-2">Remarks</th>
+                <th className="py-2">ID</th><th className="py-2">Date</th><th className="py-2">Student ID</th><th className="py-2">Status</th><th className="py-2">Remarks</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {history.map((h) => (
                 <tr key={h.id}>
+                  <td className="py-2.5 text-xs">#{h.id}</td>
                   <td className="py-2.5 text-xs font-mono">{h.attendanceDate}</td>
                   <td className="py-2.5 text-xs">#{h.studentId}</td>
                   <td className="py-2.5"><StatusBadge status={h.status} /></td>
@@ -127,6 +153,52 @@ export function AttendanceFeature() {
           {history.length === 0 && <EmptyState message="No attendance records recorded yet." />}
         </Panel>
       )}
+
+      <Panel title="Attendance Correction Requests" subtitle="Submit or approve attendance status corrections">
+        {history.length > 0 && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              postData("/attendance/corrections", {
+                attendanceId: Number(corrForm.attendanceId || history[0]?.id),
+                requestedStatus: corrForm.requestedStatus,
+                reason: corrForm.reason,
+              }).then(() => {
+                notify("success", "Correction request submitted");
+                setCorrForm({ ...corrForm, reason: "" });
+                loadCorrections();
+              }).catch((er) => notify("error", er.message));
+            }}
+            className="grid sm:grid-cols-4 gap-2 mb-4 text-xs"
+          >
+            <select value={corrForm.attendanceId || history[0]?.id} onChange={(e) => setCorrForm({ ...corrForm, attendanceId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+              {history.map((h) => <option key={h.id} value={h.id}>Record #{h.id} ({h.attendanceDate} - {h.status})</option>)}
+            </select>
+            <select value={corrForm.requestedStatus} onChange={(e) => setCorrForm({ ...corrForm, requestedStatus: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+              <option value="PRESENT">Present</option><option value="APPROVED_LEAVE">Approved Leave</option><option value="HALF_DAY">Half Day</option>
+            </select>
+            <input required placeholder="Reason for correction" value={corrForm.reason} onChange={(e) => setCorrForm({ ...corrForm, reason: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+            <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Request Correction</button>
+          </form>
+        )}
+        <div className="space-y-2 text-xs">
+          {corrections.map((c) => (
+            <div key={c.id} className="p-2.5 rounded-xl border flex justify-between items-center">
+              <span>Attendance #{c.attendanceId} → <b>{c.requestedStatus}</b> ({c.reason})</span>
+              <div className="flex items-center gap-2">
+                <StatusBadge status={c.approvalStatus} />
+                {isApprover && c.approvalStatus === "PENDING" && (
+                  <>
+                    <button onClick={() => patchData(`/attendance/corrections/${c.id}`, { decision: "APPROVED" }).then(loadCorrections)} className="px-2 py-0.5 rounded bg-emerald-600 text-white">Approve</button>
+                    <button onClick={() => patchData(`/attendance/corrections/${c.id}`, { decision: "REJECTED" }).then(loadCorrections)} className="px-2 py-0.5 rounded bg-rose-600 text-white">Reject</button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+          {corrections.length === 0 && <EmptyState message="No correction requests." />}
+        </div>
+      </Panel>
     </div>
   );
 }

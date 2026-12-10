@@ -7,6 +7,26 @@ export const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function attemptTokenRefresh(): Promise<string | null> {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed.refreshToken) return null;
+    const res = await axios.post("/api/auth/refresh", { refreshToken: parsed.refreshToken });
+    const nextSession = res.data?.data;
+    if (nextSession?.accessToken) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+      return nextSession.accessToken as string;
+    }
+  } catch {
+    localStorage.removeItem(SESSION_KEY);
+  }
+  return null;
+}
+
 api.interceptors.request.use((cfg) => {
   const raw = localStorage.getItem(SESSION_KEY);
   if (raw) {
@@ -24,7 +44,21 @@ api.interceptors.request.use((cfg) => {
 
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
+  async (err) => {
+    const original = err.config;
+    if (err.response?.status === 401 && original && !original._retry && !String(original.url).includes("/auth/")) {
+      original._retry = true;
+      if (!refreshInFlight) {
+        refreshInFlight = attemptTokenRefresh().finally(() => {
+          refreshInFlight = null;
+        });
+      }
+      const newToken = await refreshInFlight;
+      if (newToken) {
+        original.headers.Authorization = `Bearer ${newToken}`;
+        return api(original);
+      }
+    }
     const msg = err.response?.data?.message || err.message || "Request failed";
     return Promise.reject(new Error(msg));
   }

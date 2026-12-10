@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, Download, Plus, Search } from "lucide-react";
-import { downloadBinary, getData, patchData, postData } from "../../services/api";
-import { EmptyState, Modal, Panel, StatusBadge } from "../../components/UiPrimitives";
+import { ArrowUpRight, Download, Edit3, History, Link2, Plus, Search, Upload } from "lucide-react";
+import { downloadBinary, getData, patchData, postData, postMultipart, putData } from "../../services/api";
+import { ConfirmDialog, EmptyState, Modal, Panel, StatusBadge } from "../../components/UiPrimitives";
 import { useAuth } from "../../context/AuthContext";
 import type { PagedResponse } from "../../types";
 
@@ -15,6 +15,8 @@ interface Student {
   bloodGroup?: string;
   phone?: string;
   email?: string;
+  address?: string;
+  emergencyContact?: string;
   currentClassId: number;
   currentSectionId: number;
   rollNumber?: number;
@@ -25,14 +27,21 @@ interface Student {
 export function StudentsParentsFeature() {
   const { user, notify } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
+  const [parents, setParents] = useState<{ id: number; fullName: string; email: string; phone: string; occupation?: string }[]>([]);
   const [classes, setClasses] = useState<{ id: number; name: string }[]>([]);
   const [sections, setSections] = useState<{ id: number; classRoomId: number; name: string }[]>([]);
   const [years, setYears] = useState<{ id: number; name: string; current: boolean }[]>([]);
   const [q, setQ] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<Student | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<Student | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<Student | null>(null);
+  const [enrollments, setEnrollments] = useState<{ id: number; academicYearId: number; classRoomId: number; sectionId: number; enrollmentStatus: string }[]>([]);
+  const [studentDocs, setStudentDocs] = useState<{ id: number; documentType: string; fileName: string }[]>([]);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [linkForm, setLinkForm] = useState({ studentId: "", parentId: "", relationship: "GUARDIAN" });
   const [promoteForm, setPromoteForm] = useState({ targetAcademicYearId: "", targetClassRoomId: "", targetSectionId: "" });
   const [form, setForm] = useState({
     fullName: "", dateOfBirth: "2011-07-20", gender: "MALE", bloodGroup: "B+",
@@ -49,7 +58,10 @@ export function StudentsParentsFeature() {
     if (q) params.set("q", q);
     if (classFilter) params.set("classId", classFilter);
     getData<PagedResponse<Student>>(`/students?${params.toString()}`)
-      .then((res) => setStudents(res.content))
+      .then((res) => {
+        setStudents(res.content);
+        if (res.content.length && !linkForm.studentId) setLinkForm((f) => ({ ...f, studentId: String(res.content[0].id) }));
+      })
       .catch((e) => notify("error", e.message));
   };
 
@@ -73,7 +85,19 @@ export function StudentsParentsFeature() {
       setYears(y);
       if (y.length) setPromoteForm((f) => ({ ...f, targetAcademicYearId: String(y[0].id) }));
     }).catch(() => {});
+    if (canManage) {
+      getData<typeof parents>("/parents").then((p) => {
+        setParents(p);
+        if (p.length) setLinkForm((f) => ({ ...f, parentId: String(p[0].id) }));
+      }).catch(() => {});
+    }
   }, []);
+
+  const openHistory = (s: Student) => {
+    setHistoryTarget(s);
+    getData<typeof enrollments>(`/students/${s.id}/enrollments`).then(setEnrollments).catch(() => setEnrollments([]));
+    getData<typeof studentDocs>(`/students/${s.id}/documents`).then(setStudentDocs).catch(() => setStudentDocs([]));
+  };
 
   const classMap = Object.fromEntries(classes.map((c) => [c.id, c.name]));
   const sectionMap = Object.fromEntries(sections.map((s) => [s.id, s.name]));
@@ -160,17 +184,25 @@ export function StudentsParentsFeature() {
                   <td className="py-3 pr-3 text-xs">{s.rollNumber ?? "-"}</td>
                   <td className="py-3 pr-3 text-xs text-slate-500">{s.medicalNotes || "Restricted / None"}</td>
                   <td className="py-3 pr-3"><StatusBadge status={s.status} /></td>
-                  <td className="py-3 text-right space-x-1.5 whitespace-nowrap">
+                  <td className="py-3 text-right space-x-1 whitespace-nowrap">
+                    <button onClick={() => openHistory(s)} className="px-2 py-1 rounded-lg border text-xs inline-flex items-center gap-1">
+                      <History className="w-3.5 h-3.5" /> History
+                    </button>
                     <button
                       onClick={() => downloadBinary(`/students/${s.id}/id-card/pdf`, `id-card-${s.admissionNumber}.pdf`)}
-                      className="px-2.5 py-1 rounded-lg border text-xs inline-flex items-center gap-1 hover:bg-blue-50 text-blue-700"
+                      className="px-2 py-1 rounded-lg border text-xs inline-flex items-center gap-1 hover:bg-blue-50 text-blue-700"
                     >
-                      <Download className="w-3.5 h-3.5" /> ID Card
+                      <Download className="w-3.5 h-3.5" /> ID
                     </button>
+                    {canManage && (
+                      <button onClick={() => setEditTarget(s)} className="px-2 py-1 rounded-lg border text-xs inline-flex items-center gap-1">
+                        <Edit3 className="w-3.5 h-3.5" /> Edit
+                      </button>
+                    )}
                     {canPromote && s.status === "ACTIVE" && (
                       <button
-                        onClick={() => patchData(`/students/${s.id}/status`, { status: "WITHDRAWN" }).then(load)}
-                        className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs"
+                        onClick={() => setWithdrawTarget(s)}
+                        className="px-2 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs"
                       >
                         Withdraw
                       </button>
@@ -183,6 +215,35 @@ export function StudentsParentsFeature() {
           {students.length === 0 && <EmptyState message="No students matched your query." />}
         </div>
       </Panel>
+
+      {canManage && (
+        <Panel title="Parent / Guardian Linking" subtitle="Associate parents to student records for portal access">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              postData("/parents/link", {
+                studentId: Number(linkForm.studentId),
+                parentId: Number(linkForm.parentId),
+                relationship: linkForm.relationship,
+              }).then(() => notify("success", "Parent linked to student")).catch((er) => notify("error", er.message));
+            }}
+            className="grid sm:grid-cols-4 gap-3 text-xs"
+          >
+            <select value={linkForm.studentId} onChange={(e) => setLinkForm({ ...linkForm, studentId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
+              {students.map((s) => <option key={s.id} value={s.id}>{s.fullName} ({s.admissionNumber})</option>)}
+            </select>
+            <select value={linkForm.parentId} onChange={(e) => setLinkForm({ ...linkForm, parentId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
+              {parents.map((p) => <option key={p.id} value={p.id}>{p.fullName} ({p.email})</option>)}
+            </select>
+            <select value={linkForm.relationship} onChange={(e) => setLinkForm({ ...linkForm, relationship: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
+              <option value="MOTHER">Mother</option><option value="FATHER">Father</option><option value="GUARDIAN">Guardian</option>
+            </select>
+            <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold inline-flex items-center justify-center gap-1">
+              <Link2 className="w-3.5 h-3.5" /> Link Parent
+            </button>
+          </form>
+        </Panel>
+      )}
 
       <Modal open={createOpen} title="Register New Student" onClose={() => setCreateOpen(false)}>
         <form
@@ -224,6 +285,82 @@ export function StudentsParentsFeature() {
         </form>
       </Modal>
 
+      <Modal open={!!editTarget} title={`Edit Student: ${editTarget?.fullName || ""}`} onClose={() => setEditTarget(null)}>
+        {editTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              putData(`/students/${editTarget.id}`, {
+                fullName: editTarget.fullName,
+                dateOfBirth: editTarget.dateOfBirth,
+                gender: editTarget.gender,
+                bloodGroup: editTarget.bloodGroup,
+                phone: editTarget.phone,
+                email: editTarget.email,
+                address: editTarget.address,
+                emergencyContact: editTarget.emergencyContact,
+                classRoomId: editTarget.currentClassId,
+                sectionId: editTarget.currentSectionId,
+                rollNumber: editTarget.rollNumber,
+                medicalNotes: editTarget.medicalNotes,
+              }).then(() => {
+                notify("success", "Student profile updated");
+                setEditTarget(null);
+                load();
+              }).catch((er) => notify("error", er.message));
+            }}
+            className="space-y-3 text-sm"
+          >
+            <div className="grid sm:grid-cols-2 gap-3">
+              <input required value={editTarget.fullName} onChange={(e) => setEditTarget({ ...editTarget, fullName: e.target.value })} className="px-3 py-2 border rounded-xl" />
+              <input value={editTarget.phone || ""} onChange={(e) => setEditTarget({ ...editTarget, phone: e.target.value })} placeholder="Phone" className="px-3 py-2 border rounded-xl" />
+              <input value={editTarget.address || ""} onChange={(e) => setEditTarget({ ...editTarget, address: e.target.value })} placeholder="Address" className="px-3 py-2 border rounded-xl" />
+              <input type="number" value={editTarget.rollNumber ?? 1} onChange={(e) => setEditTarget({ ...editTarget, rollNumber: Number(e.target.value) })} placeholder="Roll No" className="px-3 py-2 border rounded-xl" />
+            </div>
+            <input value={editTarget.medicalNotes || ""} onChange={(e) => setEditTarget({ ...editTarget, medicalNotes: e.target.value })} placeholder="Medical notes" className="w-full px-3 py-2 border rounded-xl" />
+            <button className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-semibold">Save Changes</button>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!historyTarget} title={`Academic History & Docs: ${historyTarget?.fullName || ""}`} onClose={() => setHistoryTarget(null)}>
+        <div className="space-y-4 text-xs">
+          <div>
+            <div className="font-bold uppercase text-slate-500 mb-2">Enrollment History</div>
+            {enrollments.map((en) => (
+              <div key={en.id} className="p-2.5 rounded-xl border mb-1.5 flex justify-between">
+                <span>Year #{en.academicYearId} • {classMap[en.classRoomId] || en.classRoomId} - {sectionMap[en.sectionId] || en.sectionId}</span>
+                <StatusBadge status={en.enrollmentStatus} />
+              </div>
+            ))}
+          </div>
+          <div>
+            <div className="flex justify-between items-center mb-2">
+              <span className="font-bold uppercase text-slate-500">Uploaded Documents</span>
+              {canManage && historyTarget && (
+                <label className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-semibold cursor-pointer inline-flex items-center gap-1">
+                  <Upload className="w-3.5 h-3.5" /> Upload
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const fd = new FormData();
+                      fd.append("documentType", "ID_PROOF");
+                      fd.append("file", f);
+                      postMultipart(`/students/${historyTarget.id}/documents`, fd).then(() => openHistory(historyTarget));
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            {studentDocs.map((d) => <div key={d.id} className="p-2 rounded-lg bg-slate-50 mb-1">{d.documentType} — {d.fileName}</div>)}
+            {studentDocs.length === 0 && <p className="text-slate-400">No documents uploaded.</p>}
+          </div>
+        </div>
+      </Modal>
+
       <Modal open={promoteOpen} title="Promote Selected Students" onClose={() => setPromoteOpen(false)}>
         <form
           onSubmit={(e) => {
@@ -256,6 +393,20 @@ export function StudentsParentsFeature() {
           <button className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold">Promote {selectedIds.length} Student(s)</button>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        open={!!withdrawTarget}
+        title="Confirm Student Withdrawal"
+        message={`Mark ${withdrawTarget?.fullName} (${withdrawTarget?.admissionNumber}) as WITHDRAWN? Historical academic records will be preserved.`}
+        confirmLabel="Withdraw Student"
+        onCancel={() => setWithdrawTarget(null)}
+        onConfirm={() => {
+          if (!withdrawTarget) return;
+          patchData(`/students/${withdrawTarget.id}/status`, { status: "WITHDRAWN" })
+            .then(() => { notify("success", "Student withdrawn"); setWithdrawTarget(null); load(); })
+            .catch((er) => notify("error", er.message));
+        }}
+      />
     </div>
   );
 }

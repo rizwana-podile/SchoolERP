@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Plus, Upload, UserCheck } from "lucide-react";
+import { Calendar, FileText, Plus, Upload, UserCheck } from "lucide-react";
 import { getData, patchData, postData, postMultipart } from "../../services/api";
 import { EmptyState, Modal, Panel, StatusBadge } from "../../components/UiPrimitives";
 import { useAuth } from "../../context/AuthContext";
@@ -14,8 +14,18 @@ interface Admission {
   parentPhone: string;
   parentEmail: string;
   previousSchool?: string;
+  interviewDate?: string;
+  interviewNotes?: string;
   status: string;
   admissionFeePaid: boolean;
+}
+
+interface AdmissionDoc {
+  id: number;
+  documentType: string;
+  fileName: string;
+  verified: boolean;
+  uploadedAt: string;
 }
 
 interface Visitor {
@@ -36,6 +46,10 @@ export function AdmissionsFeature() {
   const [sections, setSections] = useState<{ id: number; classRoomId: number; name: string }[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [enrollTarget, setEnrollTarget] = useState<Admission | null>(null);
+  const [interviewTarget, setInterviewTarget] = useState<Admission | null>(null);
+  const [docsTarget, setDocsTarget] = useState<Admission | null>(null);
+  const [docs, setDocs] = useState<AdmissionDoc[]>([]);
+  const [interviewForm, setInterviewForm] = useState({ interviewDate: "", interviewNotes: "" });
   const [enrollForm, setEnrollForm] = useState({ classRoomId: "", sectionId: "", rollNumber: "15" });
   const [form, setForm] = useState({
     applicantName: "", dateOfBirth: "2012-04-12", gender: "FEMALE",
@@ -55,6 +69,11 @@ export function AdmissionsFeature() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const openDocs = (a: Admission) => {
+    setDocsTarget(a);
+    getData<AdmissionDoc[]>(`/admissions/${a.id}/documents`).then(setDocs).catch(() => setDocs([]));
+  };
 
   const submitAdmission = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +98,7 @@ export function AdmissionsFeature() {
         rollNumber: Number(enrollForm.rollNumber),
         createAccounts: true,
       });
-      notify("success", "Admission approved & student enrolled!");
+      notify("success", "Admission approved & student enrolled with temporary credentials!");
       setEnrollTarget(null);
       load();
     } catch (err) {
@@ -105,7 +124,7 @@ export function AdmissionsFeature() {
                 <th className="py-2.5 pr-3">App #</th>
                 <th className="py-2.5 pr-3">Applicant</th>
                 <th className="py-2.5 pr-3">Parent Contact</th>
-                <th className="py-2.5 pr-3">Previous School</th>
+                <th className="py-2.5 pr-3">Interview</th>
                 <th className="py-2.5 pr-3">Status</th>
                 <th className="py-2.5 text-right">Workflow Actions</th>
               </tr>
@@ -116,19 +135,24 @@ export function AdmissionsFeature() {
                   <td className="py-3 pr-3 font-mono text-xs font-semibold">{a.applicationNumber}</td>
                   <td className="py-3 pr-3">
                     <div className="font-semibold">{a.applicantName}</div>
-                    <div className="text-xs text-slate-500">{a.gender} • DOB {a.dateOfBirth}</div>
+                    <div className="text-xs text-slate-500">{a.gender} • DOB {a.dateOfBirth} • {a.previousSchool || "N/A"}</div>
                   </td>
                   <td className="py-3 pr-3 text-xs">
                     <div className="font-medium">{a.parentName}</div>
                     <div className="text-slate-500">{a.parentEmail} • {a.parentPhone}</div>
                   </td>
-                  <td className="py-3 pr-3 text-xs">{a.previousSchool || "-"}</td>
+                  <td className="py-3 pr-3 text-xs">
+                    {a.interviewDate ? new Date(a.interviewDate).toLocaleString() : "Not scheduled"}
+                  </td>
                   <td className="py-3 pr-3"><StatusBadge status={a.status} /></td>
                   <td className="py-3 text-right space-x-1.5 whitespace-nowrap">
+                    <button onClick={() => openDocs(a)} className="px-2 py-1 rounded-lg border text-xs inline-flex items-center gap-1">
+                      <FileText className="w-3.5 h-3.5" /> Docs
+                    </button>
                     {a.status !== "ENROLLED" && a.status !== "REJECTED" && (
                       <>
-                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs cursor-pointer hover:bg-slate-50">
-                          <Upload className="w-3.5 h-3.5" /> Doc
+                        <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs cursor-pointer hover:bg-slate-50">
+                          <Upload className="w-3.5 h-3.5" /> Upload
                           <input
                             type="file"
                             className="hidden"
@@ -145,8 +169,17 @@ export function AdmissionsFeature() {
                           />
                         </label>
                         <button
+                          onClick={() => {
+                            setInterviewTarget(a);
+                            setInterviewForm({ interviewDate: new Date(Date.now() + 86400000).toISOString().slice(0, 16), interviewNotes: a.interviewNotes || "" });
+                          }}
+                          className="px-2 py-1 rounded-lg border text-xs inline-flex items-center gap-1 text-indigo-700"
+                        >
+                          <Calendar className="w-3.5 h-3.5" /> Interview
+                        </button>
+                        <button
                           onClick={() => patchData(`/admissions/${a.id}/verify`, { status: "DOCS_VERIFIED" }).then(load).catch((er) => notify("error", er.message))}
-                          className="px-2.5 py-1 rounded-lg border text-xs hover:bg-blue-50 text-blue-700"
+                          className="px-2 py-1 rounded-lg border text-xs hover:bg-blue-50 text-blue-700"
                         >
                           Verify
                         </button>
@@ -154,11 +187,11 @@ export function AdmissionsFeature() {
                           onClick={() => setEnrollTarget(a)}
                           className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-medium"
                         >
-                          Approve & Enroll
+                          Enroll
                         </button>
                         <button
                           onClick={() => patchData(`/admissions/${a.id}/reject`, { remarks: "Incomplete criteria" }).then(load).catch((er) => notify("error", er.message))}
-                          className="px-2.5 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs"
+                          className="px-2 py-1 rounded-lg border border-rose-200 text-rose-600 text-xs"
                         >
                           Reject
                         </button>
@@ -189,6 +222,41 @@ export function AdmissionsFeature() {
           </div>
           <button className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-semibold">Save Application</button>
         </form>
+      </Modal>
+
+      <Modal open={!!interviewTarget} title={`Schedule Interview: ${interviewTarget?.applicantName || ""}`} onClose={() => setInterviewTarget(null)}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!interviewTarget) return;
+            patchData(`/admissions/${interviewTarget.id}/verify`, {
+              status: "INTERVIEW_SCHEDULED",
+              interviewDate: new Date(interviewForm.interviewDate).toISOString(),
+              interviewNotes: interviewForm.interviewNotes,
+            }).then(() => {
+              notify("success", "Interview scheduled");
+              setInterviewTarget(null);
+              load();
+            }).catch((er) => notify("error", er.message));
+          }}
+          className="space-y-3 text-sm"
+        >
+          <input required type="datetime-local" value={interviewForm.interviewDate} onChange={(e) => setInterviewForm({ ...interviewForm, interviewDate: e.target.value })} className="w-full px-3 py-2 border rounded-xl" />
+          <textarea placeholder="Interview panel notes / venue" value={interviewForm.interviewNotes} onChange={(e) => setInterviewForm({ ...interviewForm, interviewNotes: e.target.value })} className="w-full px-3 py-2 border rounded-xl" rows={3} />
+          <button className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold">Confirm Interview Slot</button>
+        </form>
+      </Modal>
+
+      <Modal open={!!docsTarget} title={`Documents: ${docsTarget?.applicantName || ""}`} onClose={() => setDocsTarget(null)}>
+        <div className="space-y-2 text-xs">
+          {docs.map((d) => (
+            <div key={d.id} className="p-2.5 rounded-xl border flex justify-between items-center">
+              <div><b>{d.documentType}</b> — {d.fileName}</div>
+              <StatusBadge status={d.verified ? "VERIFIED" : "PENDING"} />
+            </div>
+          ))}
+          {docs.length === 0 && <EmptyState message="No documents uploaded for this applicant." />}
+        </div>
       </Modal>
 
       <Modal open={!!enrollTarget} title={`Approve & Enroll: ${enrollTarget?.applicantName || ""}`} onClose={() => setEnrollTarget(null)}>

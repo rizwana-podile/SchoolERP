@@ -12,6 +12,10 @@ export function TransportFeature() {
   const [telemetry, setTelemetry] = useState<{ demoMode: boolean; notice: string; vehicles: { id: number; vehicleNumber: string; capacity: number; gpsDemoLat: number; gpsDemoLng: number; status: string }[] } | null>(null);
   const [students, setStudents] = useState<{ id: number; fullName: string }[]>([]);
   const [allocForm, setAllocForm] = useState({ studentId: "2", routeId: "1", stopId: "1" });
+  const [vehForm, setVehForm] = useState({ vehicleNumber: "", vehicleType: "BUS", capacity: "40" });
+  const [drvForm, setDrvForm] = useState({ fullName: "", phone: "", licenseNumber: "" });
+  const [routeForm, setRouteForm] = useState({ routeCode: "", routeName: "", vehicleId: "1", driverId: "1", monthlyFee: "1500", scheduleSummary: "07:30 AM - 04:00 PM" });
+  const [stopForm, setStopForm] = useState({ routeId: "1", stopName: "", stopOrder: "1", pickupTime: "07:45", dropTime: "15:45" });
 
   const isMgr = ["SUPER_ADMIN", "SCHOOL_ADMIN", "TRANSPORT_MANAGER"].includes(user?.role || "");
 
@@ -36,26 +40,95 @@ export function TransportFeature() {
       )}
 
       {isMgr && (
-        <Panel title="Allocate Student to Transport Route" subtitle="Enforces vehicle seating capacity">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              postData("/transport/allocate", { studentId: Number(allocForm.studentId), routeId: Number(allocForm.routeId), stopId: Number(allocForm.stopId) })
-                .then(() => { notify("success", "Transport allocated"); load(); })
-                .catch((er) => notify("error", er.message));
-            }}
-            className="grid sm:grid-cols-4 gap-3 text-sm"
-          >
-            <select value={allocForm.studentId} onChange={(e) => setAllocForm({ ...allocForm, studentId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
-              {students.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
-            </select>
-            <select value={allocForm.routeId} onChange={(e) => setAllocForm({ ...allocForm, routeId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
-              {routes.map((r) => <option key={r.id} value={r.id}>{r.routeCode} — {r.routeName}</option>)}
-            </select>
-            <input type="number" min={1} value={allocForm.stopId} onChange={(e) => setAllocForm({ ...allocForm, stopId: e.target.value })} placeholder="Stop ID" className="px-3 py-2 border rounded-xl" />
-            <button className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Allocate Route</button>
-          </form>
-        </Panel>
+        <div className="space-y-6">
+          <div className="grid lg:grid-cols-2 gap-6">
+            <Panel title="Register Vehicle & Driver">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  postData("/transport/vehicles", { ...vehForm, capacity: Number(vehForm.capacity) })
+                    .then(() => { notify("success", "Vehicle registered"); setVehForm({ ...vehForm, vehicleNumber: "" }); load(); })
+                    .catch((er) => notify("error", er.message));
+                }}
+                className="grid grid-cols-4 gap-2 text-xs mb-3"
+              >
+                <input required placeholder="Bus # (KA-01-S-101)" value={vehForm.vehicleNumber} onChange={(e) => setVehForm({ ...vehForm, vehicleNumber: e.target.value })} className="col-span-2 px-2.5 py-2 border rounded-xl" />
+                <input type="number" min={5} value={vehForm.capacity} onChange={(e) => setVehForm({ ...vehForm, capacity: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Add Bus</button>
+              </form>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  postData("/transport/drivers", drvForm)
+                    .then(() => { notify("success", "Driver added"); setDrvForm({ fullName: "", phone: "", licenseNumber: "" }); load(); })
+                    .catch((er) => notify("error", er.message));
+                }}
+                className="grid grid-cols-4 gap-2 text-xs"
+              >
+                <input required placeholder="Driver Name" value={drvForm.fullName} onChange={(e) => setDrvForm({ ...drvForm, fullName: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <input required placeholder="Phone" value={drvForm.phone} onChange={(e) => setDrvForm({ ...drvForm, phone: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <input required placeholder="License #" value={drvForm.licenseNumber} onChange={(e) => setDrvForm({ ...drvForm, licenseNumber: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <button className="py-2 rounded-xl border font-semibold">Add Driver</button>
+              </form>
+            </Panel>
+
+            <Panel title="Create Route & Stops">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  postData("/transport/routes", { ...routeForm, vehicleId: Number(routeForm.vehicleId), driverId: Number(routeForm.driverId), monthlyFee: Number(routeForm.monthlyFee) })
+                    .then(() => { notify("success", "Route created"); setRouteForm({ ...routeForm, routeCode: "", routeName: "" }); load(); })
+                    .catch((er) => notify("error", er.message));
+                }}
+                className="grid grid-cols-4 gap-2 text-xs mb-3"
+              >
+                <input required placeholder="Code (RT-05)" value={routeForm.routeCode} onChange={(e) => setRouteForm({ ...routeForm, routeCode: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <input required placeholder="Route Name" value={routeForm.routeName} onChange={(e) => setRouteForm({ ...routeForm, routeName: e.target.value })} className="col-span-2 px-2.5 py-2 border rounded-xl" />
+                <input type="number" min={0} placeholder="Fee" value={routeForm.monthlyFee} onChange={(e) => setRouteForm({ ...routeForm, monthlyFee: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <input placeholder="Vehicle ID" type="number" value={routeForm.vehicleId} onChange={(e) => setRouteForm({ ...routeForm, vehicleId: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <input placeholder="Driver ID" type="number" value={routeForm.driverId} onChange={(e) => setRouteForm({ ...routeForm, driverId: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <input placeholder="Schedule" value={routeForm.scheduleSummary} onChange={(e) => setRouteForm({ ...routeForm, scheduleSummary: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+                <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Add Route</button>
+              </form>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  postData("/transport/stops", { ...stopForm, routeId: Number(stopForm.routeId), stopOrder: Number(stopForm.stopOrder) })
+                    .then(() => { notify("success", "Stop added"); setStopForm({ ...stopForm, stopName: "" }); load(); })
+                    .catch((er) => notify("error", er.message));
+                }}
+                className="grid grid-cols-4 gap-2 text-xs"
+              >
+                <select value={stopForm.routeId} onChange={(e) => setStopForm({ ...stopForm, routeId: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                  {routes.map((r) => <option key={r.id} value={r.id}>{r.routeCode}</option>)}
+                </select>
+                <input required placeholder="Stop Name" value={stopForm.stopName} onChange={(e) => setStopForm({ ...stopForm, stopName: e.target.value })} className="col-span-2 px-2.5 py-2 border rounded-xl" />
+                <button className="py-2 rounded-xl border font-semibold">Add Stop</button>
+              </form>
+            </Panel>
+          </div>
+
+          <Panel title="Allocate Student to Transport Route" subtitle="Enforces vehicle seating capacity">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/transport/allocate", { studentId: Number(allocForm.studentId), routeId: Number(allocForm.routeId), stopId: Number(allocForm.stopId) })
+                  .then(() => { notify("success", "Transport allocated"); load(); })
+                  .catch((er) => notify("error", er.message));
+              }}
+              className="grid sm:grid-cols-4 gap-3 text-sm"
+            >
+              <select value={allocForm.studentId} onChange={(e) => setAllocForm({ ...allocForm, studentId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
+                {students.map((s) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
+              </select>
+              <select value={allocForm.routeId} onChange={(e) => setAllocForm({ ...allocForm, routeId: e.target.value })} className="px-3 py-2 border rounded-xl bg-white">
+                {routes.map((r) => <option key={r.id} value={r.id}>{r.routeCode} — {r.routeName}</option>)}
+              </select>
+              <input type="number" min={1} value={allocForm.stopId} onChange={(e) => setAllocForm({ ...allocForm, stopId: e.target.value })} placeholder="Stop ID" className="px-3 py-2 border rounded-xl" />
+              <button className="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold">Allocate Route</button>
+            </form>
+          </Panel>
+        </div>
       )}
 
       <div className="grid lg:grid-cols-2 gap-6">

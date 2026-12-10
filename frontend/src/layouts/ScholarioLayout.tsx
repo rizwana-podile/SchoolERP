@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Award, Bell, BookOpen, Building2, Bus, Calendar, CheckSquare, ChevronLeft, ChevronRight,
   ClipboardList, CreditCard, FileBarChart, FileSpreadsheet, GraduationCap, Home, Hotel,
-  LayoutDashboard, LogOut, Menu, MessageSquare, Moon, Package, Settings, Shield, Sun,
+  KeyRound, LayoutDashboard, LogOut, Menu, MessageSquare, Moon, Package, Settings, Shield, Sun,
   Users, UserCheck, Wallet, X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { getData, patchData } from "../services/api";
+import { getData, patchData, postData } from "../services/api";
+import { Modal } from "../components/UiPrimitives";
 import { ROLE_LABELS, ROLE_MENUS, ROLE_SLUGS } from "../routes/roleConfig";
 import type { RoleCode } from "../types";
 
@@ -42,11 +43,13 @@ function modIcon(m: string) {
 export function ScholarioLayout({ children }: { children: React.ReactNode }) {
   const { roleSlug = "student", module = "dashboard" } = useParams();
   const navigate = useNavigate();
-  const { user, ready, logout } = useAuth();
+  const { user, ready, logout, notify } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [dark, setDark] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [pwdOpen, setPwdOpen] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ currentPassword: "", newPassword: "" });
   const [notifs, setNotifs] = useState<{ id: number; title: string; message: string; deliveryStatus: string; read: boolean }[]>([]);
 
   useEffect(() => {
@@ -209,6 +212,13 @@ export function ScholarioLayout({ children }: { children: React.ReactNode }) {
               </Link>
             )}
             <button
+              onClick={() => setPwdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+              title="Change Password"
+            >
+              <KeyRound className="w-3.5 h-3.5 text-blue-600" /> Security
+            </button>
+            <button
               onClick={toggleDark}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
               title="Toggle Theme"
@@ -256,6 +266,25 @@ export function ScholarioLayout({ children }: { children: React.ReactNode }) {
         </header>
         <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">{children}</main>
       </div>
+      <Modal open={pwdOpen} title="Account Security — Change Password" onClose={() => setPwdOpen(false)}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            postData("/auth/change-password", pwdForm)
+              .then(() => {
+                notify("success", "Password updated successfully");
+                setPwdForm({ currentPassword: "", newPassword: "" });
+                setPwdOpen(false);
+              })
+              .catch((er) => notify("error", er.message));
+          }}
+          className="space-y-3 text-sm"
+        >
+          <input required type="password" placeholder="Current Password" value={pwdForm.currentPassword} onChange={(e) => setPwdForm({ ...pwdForm, currentPassword: e.target.value })} className="w-full px-3 py-2 border rounded-xl" />
+          <input required minLength={6} type="password" placeholder="New Password (min 6 characters)" value={pwdForm.newPassword} onChange={(e) => setPwdForm({ ...pwdForm, newPassword: e.target.value })} className="w-full px-3 py-2 border rounded-xl" />
+          <button className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-semibold">Update Password</button>
+        </form>
+      </Modal>
     </div>
   );
 }

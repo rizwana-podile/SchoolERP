@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Award, Calendar, Download, MessageSquare, Plus } from "lucide-react";
-import { downloadBinary, getData, patchData, postData } from "../../services/api";
+import { downloadBinary, getData, patchData, postData, putData } from "../../services/api";
 import { EmptyState, Panel, StatusBadge } from "../../components/UiPrimitives";
 import { useAuth } from "../../context/AuthContext";
 import type { PagedResponse } from "../../types";
@@ -13,6 +13,9 @@ export function EventsCommsFeature({ mode }: { mode: "events" | "communications"
   const [students, setStudents] = useState<{ id: number; fullName: string }[]>([]);
   const [evForm, setEvForm] = useState({ title: "", eventType: "ACADEMIC", eventDate: new Date().toISOString().slice(0, 10), targetRoles: "ALL", description: "" });
   const [commForm, setCommForm] = useState({ category: "PARENT_TEACHER", subject: "", message: "" });
+  const [replyDrafts, setReplyDrafts] = useState<Record<number, string>>({});
+  const [notifForm, setNotifForm] = useState({ targetRole: "ALL", title: "", message: "", channel: "IN_APP" });
+  const [prefs, setPrefs] = useState({ emailEnabled: true, smsEnabled: false, inAppEnabled: true });
   const [certForm, setCertForm] = useState({ studentId: "1", certificateType: "BONAFIDE", purpose: "Official Verification" });
 
   const isAdmin = ["SUPER_ADMIN", "SCHOOL_ADMIN", "PRINCIPAL"].includes(user?.role || "");
@@ -20,7 +23,10 @@ export function EventsCommsFeature({ mode }: { mode: "events" | "communications"
 
   const load = () => {
     if (mode === "events") getData<typeof events>("/events").then(setEvents).catch(() => {});
-    if (mode === "communications") getData<typeof comms>("/communications").then(setComms).catch(() => {});
+    if (mode === "communications") {
+      getData<typeof comms>("/communications").then(setComms).catch(() => {});
+      getData<typeof prefs>("/notifications/preferences").then(setPrefs).catch(() => {});
+    }
     if (mode === "certificates") {
       getData<typeof certs>("/certificates").then(setCerts).catch(() => {});
       if (isAdmin || user?.role === "RECEPTIONIST") {
@@ -125,6 +131,52 @@ export function EventsCommsFeature({ mode }: { mode: "events" | "communications"
 
   return (
     <div className="space-y-6">
+      <div className="grid lg:grid-cols-2 gap-6">
+        {canReply && (
+          <Panel title="Broadcast Notification">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                postData("/notifications", notifForm)
+                  .then(() => { notify("success", "Notification dispatched"); setNotifForm({ ...notifForm, title: "", message: "" }); })
+                  .catch((er) => notify("error", er.message));
+              }}
+              className="grid grid-cols-3 gap-2 text-xs"
+            >
+              <select value={notifForm.targetRole} onChange={(e) => setNotifForm({ ...notifForm, targetRole: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                <option value="ALL">All Users</option><option value="PARENT">Parents</option><option value="STUDENT">Students</option><option value="TEACHER">Teachers</option>
+              </select>
+              <select value={notifForm.channel} onChange={(e) => setNotifForm({ ...notifForm, channel: e.target.value })} className="px-2.5 py-2 border rounded-xl bg-white">
+                <option value="IN_APP">In-App</option><option value="EMAIL">Email (SMTP)</option><option value="SMS">SMS</option>
+              </select>
+              <input required placeholder="Title" value={notifForm.title} onChange={(e) => setNotifForm({ ...notifForm, title: e.target.value })} className="px-2.5 py-2 border rounded-xl" />
+              <input required placeholder="Notification message..." value={notifForm.message} onChange={(e) => setNotifForm({ ...notifForm, message: e.target.value })} className="col-span-2 px-2.5 py-2 border rounded-xl" />
+              <button className="py-2 rounded-xl bg-blue-600 text-white font-semibold">Dispatch</button>
+            </form>
+          </Panel>
+        )}
+
+        <Panel title="Notification Delivery Preferences">
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={prefs.inAppEnabled} onChange={(e) => setPrefs({ ...prefs, inAppEnabled: e.target.checked })} /> In-App Alerts
+            </label>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={prefs.emailEnabled} onChange={(e) => setPrefs({ ...prefs, emailEnabled: e.target.checked })} /> Email Alerts
+            </label>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={prefs.smsEnabled} onChange={(e) => setPrefs({ ...prefs, smsEnabled: e.target.checked })} /> SMS Alerts
+            </label>
+            <button
+              onClick={() => putData("/notifications/preferences", prefs).then(() => notify("success", "Preferences updated")).catch((er) => notify("error", er.message))}
+              className="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-semibold"
+            >
+              Save Preferences
+            </button>
+          </div>
+        </Panel>
+      </div>
+
       <Panel title="Parent-Teacher Communication & PTM Requests">
         <form
           onSubmit={(e) => {
@@ -148,12 +200,25 @@ export function EventsCommsFeature({ mode }: { mode: "events" | "communications"
               <p className="text-xs text-slate-600">{c.message}</p>
               {c.replyText && <div className="p-2.5 rounded-lg bg-blue-50 text-xs text-blue-900"><b>Reply:</b> {c.replyText}</div>}
               {canReply && !c.replyText && (
-                <button
-                  onClick={() => patchData(`/communications/${c.id}/reply`, { replyText: "Acknowledged. Scheduled for discussion.", status: "RESPONDED" }).then(load)}
-                  className="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-medium"
-                >
-                  Send Quick Response
-                </button>
+                <div className="flex gap-2">
+                  <input
+                    placeholder="Write custom reply..."
+                    value={replyDrafts[c.id] || ""}
+                    onChange={(e) => setReplyDrafts({ ...replyDrafts, [c.id]: e.target.value })}
+                    className="flex-1 px-3 py-1 border rounded-lg text-xs"
+                  />
+                  <button
+                    onClick={() =>
+                      patchData(`/communications/${c.id}/reply`, {
+                        replyText: replyDrafts[c.id] || "Acknowledged. Scheduled for discussion.",
+                        status: "RESPONDED",
+                      }).then(() => { notify("success", "Reply sent"); load(); })
+                    }
+                    className="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-medium"
+                  >
+                    Send Reply
+                  </button>
+                </div>
               )}
             </div>
           ))}
